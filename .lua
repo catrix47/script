@@ -517,17 +517,24 @@ styleButton(aimlockButton, "Aimlock")
 aimlockButton.LayoutOrder = 1
 aimlockButton.Parent = combatTabFrame
 
+local aimPartButton = Instance.new("TextButton")
+aimPartButton.Name = "AimPartButton"
+styleButton(aimPartButton, "Lock: Torso")
+aimPartButton.LayoutOrder = 2
+aimPartButton.Parent = combatTabFrame
+if aimPartButton:FindFirstChild("StatusDot") then aimPartButton.StatusDot:Destroy() end
+
 local aimSmoothButton = Instance.new("TextButton")
 aimSmoothButton.Name = "AimSmoothButton"
 styleButton(aimSmoothButton, "Aim Mode: Suave")
-aimSmoothButton.LayoutOrder = 2
+aimSmoothButton.LayoutOrder = 3
 aimSmoothButton.Parent = combatTabFrame
 if aimSmoothButton:FindFirstChild("StatusDot") then aimSmoothButton.StatusDot:Destroy() end
 
 local aimlockKeyButton = Instance.new("TextButton")
 aimlockKeyButton.Name = "AimlockKeyButton"
 styleButton(aimlockKeyButton, "Keybind: [F]")
-aimlockKeyButton.LayoutOrder = 3
+aimlockKeyButton.LayoutOrder = 4
 aimlockKeyButton.Parent = combatTabFrame
 if aimlockKeyButton:FindFirstChild("StatusDot") then aimlockKeyButton.StatusDot:Destroy() end
 
@@ -537,7 +544,7 @@ fovSliderFrame.Name = "FOVSliderFrame"
 fovSliderFrame.Size = UDim2.new(1, -6, 0, 32)
 fovSliderFrame.BackgroundColor3 = COLOR_CONTAINER
 fovSliderFrame.BackgroundTransparency = 0.3
-fovSliderFrame.LayoutOrder = 4
+fovSliderFrame.LayoutOrder = 5
 fovSliderFrame.Parent = combatTabFrame
 
 local fovCorner = Instance.new("UICorner", fovSliderFrame)
@@ -582,7 +589,7 @@ Instance.new("UICorner", sliderButton).CornerRadius = UDim.new(1, 0)
 local noRecoilButton = Instance.new("TextButton")
 noRecoilButton.Name = "NoRecoilButton"
 styleButton(noRecoilButton, "No Recoil")
-noRecoilButton.LayoutOrder = 5
+noRecoilButton.LayoutOrder = 6
 noRecoilButton.Parent = combatTabFrame
 
 
@@ -1442,7 +1449,6 @@ task.spawn(function()
 		dropItemsEnabled = not dropItemsEnabled
 		dropItemsOpt.SetState(dropItemsEnabled)
 		if not dropItemsEnabled then
-			clearAllDropBillboards()
 			clearAllDropESP()
 		end
 	end
@@ -1540,6 +1546,7 @@ local AimModes = {"Ultrasuave", "Suave", "Mediano", "Fuerte"}
 local CurrentModeIndex = 2
 local CurrentKeybind = Enum.KeyCode.F
 local CurrentInputType = Enum.UserInputType.Keyboard
+local CurrentTargetPart = "Torso"
 
 task.spawn(function()
 	local AimlockActive = false
@@ -1619,13 +1626,24 @@ task.spawn(function()
 
 	local function GetAccurateTargetPosition(char)
 		if not char then return nil, "NONE" end
-		local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-		if torso and torso:IsA("BasePart") then
-			return torso.Position, "TORSO"
-		end
-		local head = char:FindFirstChild("Head")
-		if head and head:IsA("BasePart") then
-			return head.Position, "HEAD"
+		if CurrentTargetPart == "Head" then
+			local head = char:FindFirstChild("Head")
+			if head and head:IsA("BasePart") then
+				return head.Position, "HEAD"
+			end
+			local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+			if torso and torso:IsA("BasePart") then
+				return torso.Position, "TORSO"
+			end
+		else
+			local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+			if torso and torso:IsA("BasePart") then
+				return torso.Position, "TORSO"
+			end
+			local head = char:FindFirstChild("Head")
+			if head and head:IsA("BasePart") then
+				return head.Position, "HEAD"
+			end
 		end
 		return nil, "NONE"
 	end
@@ -1660,6 +1678,17 @@ task.spawn(function()
 			LockedTargetChar = nil
 			aimlockHUD.Visible = false
 		end
+	end)
+
+	aimPartButton.MouseButton1Click:Connect(function()
+		if CurrentTargetPart == "Torso" then
+			CurrentTargetPart = "Head"
+			aimPartButton.Text = "  Lock: Head"
+		else
+			CurrentTargetPart = "Torso"
+			aimPartButton.Text = "  Lock: Torso"
+		end
+		targetPartLabel.Text = "PART: " .. string.upper(CurrentTargetPart)
 	end)
 
 	aimSmoothButton.MouseButton1Click:Connect(function()
@@ -1810,6 +1839,7 @@ local function saveConfig()
 		CurrentModeIndex = CurrentModeIndex,
 		GlobalFOVRadius = globalFOVRadius,
 		NoRecoilEnabled = noRecoilEnabled,
+		TargetPart = CurrentTargetPart,
 		
 		ESPPlayer = espEnabledStatus,
 		Charms = charmsEnabled,
@@ -1867,6 +1897,12 @@ local function loadConfig()
 		if result.NoRecoilEnabled ~= nil and result.NoRecoilEnabled ~= noRecoilEnabled then
 			noRecoilEnabled = result.NoRecoilEnabled
 			setButtonState(noRecoilButton, noRecoilEnabled)
+		end
+
+		if result.TargetPart == "Head" or result.TargetPart == "Torso" then
+			CurrentTargetPart = result.TargetPart
+			aimPartButton.Text = "  Lock: " .. CurrentTargetPart
+			targetPartLabel.Text = "PART: " .. string.upper(CurrentTargetPart)
 		end
 
 		if result.ESPPlayer ~= nil and result.ESPPlayer ~= espEnabledStatus then
